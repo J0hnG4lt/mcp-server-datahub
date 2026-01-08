@@ -76,7 +76,12 @@ async def main(urn_or_query: Optional[str]) -> None:
         print(
             json.dumps(
                 await _call_tool(
-                    mcp_client, "get_lineage", urn=urn, upstream=False, max_hops=3
+                    mcp_client,
+                    "get_lineage",
+                    urn=urn,
+                    column=None,
+                    upstream=False,
+                    max_hops=3,
                 ),
                 indent=2,
             )
@@ -85,7 +90,7 @@ async def main(urn_or_query: Optional[str]) -> None:
         print(f"Getting queries: {urn}")
         print(
             json.dumps(
-                await _call_tool(mcp_client, "get_dataset_queries", dataset_urn=urn),
+                await _call_tool(mcp_client, "get_dataset_queries", urn=urn),
                 indent=2,
             )
         )
