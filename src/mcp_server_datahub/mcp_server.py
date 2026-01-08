@@ -1,5 +1,4 @@
 import contextlib
-import contextvars
 import functools
 import html
 import inspect
@@ -126,25 +125,33 @@ def async_background(fn: Callable[_P, _R]) -> Callable[_P, Awaitable[_R]]:
 mcp = FastMCP[None](name="datahub")
 
 
-_mcp_dh_client = contextvars.ContextVar[DataHubClient]("_mcp_dh_client")
+# Using a global variable instead of ContextVar because FastMCP's SSE/HTTP
+# transports don't properly propagate ContextVars to request handler tasks.
+# See: https://github.com/jlowin/fastmcp/issues/596
+# Since the DataHub client is shared across all requests, a global is appropriate.
+_mcp_dh_client: Optional[DataHubClient] = None
 
 
 def get_datahub_client() -> DataHubClient:
-    # Will raise a LookupError if no client is set.
-    return _mcp_dh_client.get()
+    if _mcp_dh_client is None:
+        raise RuntimeError("DataHub client not initialized. Call set_datahub_client() first.")
+    return _mcp_dh_client
 
 
 def set_datahub_client(client: DataHubClient) -> None:
-    _mcp_dh_client.set(client)
+    global _mcp_dh_client
+    _mcp_dh_client = client
 
 
 @contextlib.contextmanager
 def with_datahub_client(client: DataHubClient) -> Iterator[None]:
-    token = _mcp_dh_client.set(client)
+    global _mcp_dh_client
+    old_client = _mcp_dh_client
+    _mcp_dh_client = client
     try:
         yield
     finally:
-        _mcp_dh_client.reset(token)
+        _mcp_dh_client = old_client
 
 
 def _enable_cloud_fields(query: str) -> str:
